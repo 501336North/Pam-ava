@@ -1,0 +1,78 @@
+// AVA MVP Database Schema
+// This schema defines the multi-tenant support for the AVA avatar system
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ============================================
+// TENANT
+// ============================================
+// Represents a store/brand in the multi-tenant system
+model Tenant {
+  id             String   @id @default(uuid())
+  slug           String   @unique
+  name           String
+  welcomeMessage String?  @map("welcome_message")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  videoClips VideoClip[]
+  settings   TenantSettings?
+
+  @@index([slug])
+  @@map("tenants")
+}
+
+// ============================================
+// VIDEO CLIP
+// ============================================
+// Pre-recorded avatar videos linked to trigger keys
+model VideoClip {
+  id          String   @id @default(uuid())
+  tenantId    String   @map("tenant_id")
+  triggerKey  String   @map("trigger_key")
+  displayName String?  @map("display_name")
+  filePath    String   @map("file_path")
+  durationMs  Int?     @map("duration_ms")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  // Unique constraint: one clip per trigger per tenant
+  @@unique([tenantId, triggerKey])
+  @@index([tenantId])
+  @@index([triggerKey])
+  @@map("video_clips")
+}
+
+// ============================================
+// TENANT SETTINGS
+// ============================================
+// AI provider configuration per tenant
+// Note: SQLite doesn't support enums, so aiProvider is stored as String
+// Valid values: "OPENROUTER" | "OLLAMA"
+model TenantSettings {
+  id            String   @id @default(uuid())
+  tenantId      String   @unique @map("tenant_id")
+  aiProvider    String   @default("OPENROUTER") @map("ai_provider")
+  aiModel       String   @default("openai/gpt-4o") @map("ai_model")
+  aiApiKey      String?  @map("ai_api_key")
+  ollamaBaseUrl String?  @map("ollama_base_url")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_settings")
+}
